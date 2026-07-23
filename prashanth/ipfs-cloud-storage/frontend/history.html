@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>File History - IPFS Cloud Storage</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <div class="dashboard-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="logo-section">
+        <h2 class="logo-title"><i class="fas fa-cube" style="margin-right: 8px;"></i> IPFS Cloud</h2>
+      </div>
+      <ul class="nav-links">
+        <li class="nav-item">
+          <a href="dashboard.html" class="nav-link">
+            <i class="fas fa-chart-pie"></i> Dashboard overview
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="upload.html" class="nav-link">
+            <i class="fas fa-cloud-upload-alt"></i> Upload File
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="history.html" class="nav-link active">
+            <i class="fas fa-history"></i> File History
+          </a>
+        </li>
+      </ul>
+      <button class="logout-btn" onclick="window.api.logout()">
+        <i class="fas fa-sign-out-alt"></i> Logout
+      </button>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="page-header">
+        <h1 class="page-title">File History</h1>
+        <div class="user-profile">
+          <span id="userNameDisplay">Welcome</span>
+          <div class="avatar" id="userAvatar">U</div>
+        </div>
+      </header>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>File Name</th>
+              <th>IPFS CID</th>
+              <th>Upload Date</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+        
+        <div id="loadingState" style="padding: 3rem; text-align: center;">
+          <span class="loader" style="width: 40px; height: 40px;"></span>
+          <p style="margin-top: 1rem; color: var(--text-secondary);">Loading files from IPFS...</p>
+        </div>
+
+        <div id="emptyState" class="empty-state" style="display: none;">
+          <i class="fas fa-folder-open"></i>
+          <h3>No files uploaded yet</h3>
+          <p style="margin-top: 0.5rem; margin-bottom: 1.5rem;">Start by securely encrypting and uploading your first file.</p>
+          <a href="upload.html" class="btn btn-primary" style="display: inline-flex; width: auto; padding: 0.75rem 1.5rem;">
+            Upload File
+          </a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Auth check
+      if (!localStorage.getItem('token')) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      // Populate user data
+      const userStr = localStorage.getItem('user');
+      if (userStr) {
+        try {
+          const user = JSON.parse(userStr);
+          document.getElementById('userNameDisplay').textContent = `Hi, ${user.name.split(' ')[0]}`;
+          document.getElementById('userAvatar').textContent = user.name.charAt(0).toUpperCase();
+        } catch (e) {}
+      }
+
+      const tableBody = document.getElementById('historyTableBody');
+      const loader = document.getElementById('loadingState');
+      const emptyState = document.getElementById('emptyState');
+
+      try {
+        const files = await window.api.getHistory();
+        loader.style.display = 'none';
+
+        if (files.length === 0) {
+          emptyState.style.display = 'block';
+          return;
+        }
+
+        files.forEach(file => {
+          const tr = document.createElement('tr');
+          const date = new Date(file.createdAt).toLocaleDateString();
+          
+          let statusHtml = '<span style="color: var(--success);"><i class="fas fa-check-circle"></i> Active</span>';
+          let disableDownload = false;
+
+          if (file.expiryTime && new Date() > new Date(file.expiryTime)) {
+            statusHtml = '<span style="color: var(--error);"><i class="fas fa-times-circle"></i> Expired</span>';
+            disableDownload = true;
+          }
+
+          tr.innerHTML = `
+            <td>
+              <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <i class="fas fa-file-alt" style="color: var(--secondary); font-size: 1.25rem;"></i>
+                <span style="font-weight: 500;">${file.fileName}</span>
+              </div>
+            </td>
+            <td>
+              <span class="cid-badge" title="${file.cid}">${file.cid.substring(0, 15)}...${file.cid.substring(file.cid.length - 5)}</span>
+            </td>
+            <td>${date}</td>
+            <td>${statusHtml}</td>
+            <td>
+              <button class="btn-action" onclick="download('${file.cid}', '${file.fileName}')" ${disableDownload ? 'disabled style="opacity: 0.5; cursor: not-allowed;"' : ''}>
+                <i class="fas fa-download"></i> Retrieve
+              </button>
+            </td>
+          `;
+          tableBody.appendChild(tr);
+        });
+
+      } catch (error) {
+        loader.style.display = 'none';
+        emptyState.innerHTML = `<i class="fas fa-exclamation-triangle" style="color: var(--error);"></i><h3>Error Loading History</h3><p>${error.message}</p>`;
+        emptyState.style.display = 'block';
+      }
+    });
+
+    window.download = async (cid, fileName) => {
+      try {
+        await window.api.downloadFile(cid, fileName);
+      } catch (error) {
+        alert('Download Error: ' + error.message);
+      }
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - IPFS Cloud Storage</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <div class="auth-container">
+    <div class="auth-card">
+      <h1 class="auth-title">Welcome Back</h1>
+      <p class="auth-subtitle">Login to access your decentralized files</p>
+      
+      <div id="errorMsg" class="error-message"></div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" placeholder="john@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" placeholder="••••••••" required>
+        </div>
+        <button type="submit" class="btn btn-primary" id="submitBtn">
+          <span>Sign In</span>
+          <i class="fas fa-sign-in-alt"></i>
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        New here? <a href="register.html">Create an Account</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Redirect to dashboard if already logged in
+      if (localStorage.getItem('token')) {
+        window.location.href = 'dashboard.html';
+      }
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const errorMsg = document.getElementById('errorMsg');
+      const submitBtn = document.getElementById('submitBtn');
+
+      try {
+        errorMsg.style.display = 'none';
+        submitBtn.innerHTML = '<span class="loader"></span> Signing in...';
+        submitBtn.disabled = true;
+
+        const data = await window.api.login(email, password);
+        
+        // Save token and user details
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify({ name: data.name, email: data.email }));
+        
+        // Redirect to dashboard
+        window.location.href = 'dashboard.html';
+      } catch (error) {
+        errorMsg.textContent = error.message;
+        errorMsg.style.display = 'block';
+        submitBtn.innerHTML = '<span>Sign In</span> <i class="fas fa-sign-in-alt"></i>';
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

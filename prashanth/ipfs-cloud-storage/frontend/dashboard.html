@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - IPFS Cloud Storage</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <div class="dashboard-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="logo-section">
+        <h2 class="logo-title"><i class="fas fa-cube" style="margin-right: 8px;"></i> IPFS Cloud</h2>
+      </div>
+      <ul class="nav-links">
+        <li class="nav-item">
+          <a href="dashboard.html" class="nav-link active">
+            <i class="fas fa-chart-pie"></i> Dashboard overview
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="upload.html" class="nav-link">
+            <i class="fas fa-cloud-upload-alt"></i> Upload File
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="history.html" class="nav-link">
+            <i class="fas fa-history"></i> File History
+          </a>
+        </li>
+      </ul>
+      <button class="logout-btn" onclick="window.api.logout()">
+        <i class="fas fa-sign-out-alt"></i> Logout
+      </button>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="page-header">
+        <h1 class="page-title">Dashboard</h1>
+        <div class="user-profile">
+          <span id="userNameDisplay">Welcome</span>
+          <div class="avatar" id="userAvatar">U</div>
+        </div>
+      </header>
+
+      <!-- Dashboard Widgets -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+        <div class="file-info-card" style="display: block; background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(129, 140, 248, 0.1));">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 0.5rem;">Total Uploaded Files</p>
+              <h2 style="font-size: 2rem;" id="totalFilesCount">0</h2>
+            </div>
+            <div style="background: rgba(56, 189, 248, 0.2); width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 1.5rem;">
+              <i class="fas fa-file-alt"></i>
+            </div>
+          </div>
+        </div>
+        
+        <div class="file-info-card" style="display: block; background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(52, 211, 153, 0.1));">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 0.5rem;">Active Nodes</p>
+              <h2 style="font-size: 2rem;">Connected</h2>
+            </div>
+            <div style="background: rgba(16, 185, 129, 0.2); width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--success); font-size: 1.5rem;">
+              <i class="fas fa-network-wired"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <h3 style="margin-bottom: 1rem; font-weight: 600;">Quick Actions</h3>
+      <div style="display: flex; gap: 1rem;">
+        <a href="upload.html" class="btn btn-primary" style="width: auto; padding: 0.875rem 1.5rem;">
+          <i class="fas fa-upload"></i> Upload New File
+        </a>
+        <a href="history.html" class="btn" style="width: auto; padding: 0.875rem 1.5rem; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); color: white;">
+          <i class="fas fa-search"></i> Browse History
+        </a>
+      </div>
+    </main>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Auth check
+      if (!localStorage.getItem('token')) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      // Populate user data
+      const userStr = localStorage.getItem('user');
+      if (userStr) {
+        try {
+          const user = JSON.parse(userStr);
+          document.getElementById('userNameDisplay').textContent = `Hi, ${user.name.split(' ')[0]}`;
+          document.getElementById('userAvatar').textContent = user.name.charAt(0).toUpperCase();
+        } catch (e) {}
+      }
+
+      // Fetch file stats
+      try {
+        const files = await window.api.getHistory();
+        document.getElementById('totalFilesCount').textContent = files.length;
+      } catch (error) {
+        console.error('Failed to load file stats', error);
+      }
+    });
+  </script>
+</body>
+</html>

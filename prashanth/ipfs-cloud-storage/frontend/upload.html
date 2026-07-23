@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Upload File - IPFS Cloud Storage</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <div class="dashboard-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="logo-section">
+        <h2 class="logo-title"><i class="fas fa-cube" style="margin-right: 8px;"></i> IPFS Cloud</h2>
+      </div>
+      <ul class="nav-links">
+        <li class="nav-item">
+          <a href="dashboard.html" class="nav-link">
+            <i class="fas fa-chart-pie"></i> Dashboard overview
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="upload.html" class="nav-link active">
+            <i class="fas fa-cloud-upload-alt"></i> Upload File
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="history.html" class="nav-link">
+            <i class="fas fa-history"></i> File History
+          </a>
+        </li>
+      </ul>
+      <button class="logout-btn" onclick="window.api.logout()">
+        <i class="fas fa-sign-out-alt"></i> Logout
+      </button>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="page-header">
+        <h1 class="page-title">Secure File Upload</h1>
+        <div class="user-profile">
+          <span id="userNameDisplay">Welcome</span>
+          <div class="avatar" id="userAvatar">U</div>
+        </div>
+      </header>
+
+      <div style="background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; padding: 2rem;">
+        <p style="color: var(--text-secondary); margin-bottom: 2rem;">
+          Files uploaded here are encrypted with AES-256 and stored decentrally on the IPFS network. 
+          Maximum file size is 50MB.
+        </p>
+
+        <form id="uploadForm">
+          <div class="upload-area" id="dropZone">
+            <i class="fas fa-cloud-upload-alt upload-icon"></i>
+            <h3 class="upload-text">Drag & Drop your file here</h3>
+            <p class="upload-hint">or click to browse from your computer</p>
+            <input type="file" id="fileInput" name="file" required>
+          </div>
+
+          <div class="file-info-card" id="fileInfoCard">
+            <div class="file-details">
+              <i class="fas fa-file file-icon"></i>
+              <div class="file-meta">
+                <div class="file-name" id="selectedFileName">filename.ext</div>
+                <div class="file-size" id="selectedFileSize">0 KB</div>
+              </div>
+              <button type="button" class="btn btn-action" style="background: rgba(239, 68, 68, 0.1); color: var(--error); border-color: rgba(239, 68, 68, 0.2);" onclick="clearSelection()">
+                <i class="fas fa-times"></i> Remove
+              </button>
+            </div>
+          </div>
+
+          <div style="margin-top: 1.5rem; margin-bottom: 2rem;">
+            <label style="display: block; color: var(--text-secondary); margin-bottom: 0.5rem; font-size: 0.875rem; font-weight: 500;">
+              Self-Destruct Timer (Optional)
+            </label>
+            <input type="datetime-local" id="expiryTime" style="padding: 0.75rem 1rem; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 8px; color: white; width: 100%; max-width: 300px;">
+            <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.5rem;">If set, the file cannot be retrieved after this time.</p>
+          </div>
+
+          <div class="progress-bar-container" id="uploadProgress">
+            <div class="progress-bar" id="progressBarValue"></div>
+          </div>
+
+          <div class="status-message" id="statusMessage"></div>
+
+          <button type="submit" class="btn btn-primary" id="uploadBtn" disabled style="max-width: 250px;">
+            <i class="fas fa-lock"></i> Encrypt & Upload
+          </button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    let currentFile = null;
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const fileInfoCard = document.getElementById('fileInfoCard');
+    const statusMsg = document.getElementById('statusMessage');
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // Auth check
+      if (!localStorage.getItem('token')) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      // Populate user data
+      const userStr = localStorage.getItem('user');
+      if (userStr) {
+        try {
+          const user = JSON.parse(userStr);
+          document.getElementById('userNameDisplay').textContent = `Hi, ${user.name.split(' ')[0]}`;
+          document.getElementById('userAvatar').textContent = user.name.charAt(0).toUpperCase();
+        } catch (e) {}
+      }
+    });
+
+    // Drag and Drop Logic
+    dropZone.addEventListener('click', () => fileInput.click());
+    
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) {
+        handleFileSelection(e.dataTransfer.files[0]);
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length) handleFileSelection(e.target.files[0]);
+    });
+
+    function handleFileSelection(file) {
+      if (file.size > 50 * 1024 * 1024) {
+        alert('File size exceeds 50MB limit.');
+        return;
+      }
+      currentFile = file;
+      document.getElementById('selectedFileName').textContent = file.name;
+      document.getElementById('selectedFileSize').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+      
+      dropZone.style.display = 'none';
+      fileInfoCard.classList.add('active');
+      uploadBtn.disabled = false;
+      statusMsg.style.display = 'none';
+    }
+
+    window.clearSelection = () => {
+      currentFile = null;
+      fileInput.value = '';
+      dropZone.style.display = 'block';
+      fileInfoCard.classList.remove('active');
+      uploadBtn.disabled = true;
+    };
+
+    // Upload Submission
+    document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentFile) return;
+
+      const expiryTime = document.getElementById('expiryTime').value;
+      const progressContainer = document.getElementById('uploadProgress');
+      const progressBar = document.getElementById('progressBarValue');
+      
+      try {
+        uploadBtn.innerHTML = '<span class="loader"></span> Processing...';
+        uploadBtn.disabled = true;
+        
+        // Fake progress for UX
+        progressContainer.style.display = 'block';
+        let progress = 0;
+        const interval = setInterval(() => {
+          progress += 5;
+          if (progress > 90) clearInterval(interval);
+          progressBar.style.width = `${progress}%`;
+        }, 100);
+
+        // Actual upload
+        const data = await window.api.uploadFile(currentFile, expiryTime);
+        
+        clearInterval(interval);
+        progressBar.style.width = '100%';
+
+        setTimeout(() => {
+          progressContainer.style.display = 'none';
+          progressBar.style.width = '0%';
+          
+          statusMsg.className = 'status-message status-success';
+          statusMsg.innerHTML = `<i class="fas fa-check-circle"></i> File encrypted and stored successfully! <br><span class="cid-badge" style="margin-top:0.5rem; display:inline-block">CID: ${data.file.cid}</span>`;
+          statusMsg.style.display = 'block';
+          
+          uploadBtn.innerHTML = '<i class="fas fa-lock"></i> Encrypt & Upload';
+          clearSelection();
+        }, 500);
+
+      } catch (error) {
+        progressContainer.style.display = 'none';
+        statusMsg.className = 'status-message error-message';
+        statusMsg.innerHTML = `<i class="fas fa-exclamation-circle"></i> Error: ${error.message}`;
+        statusMsg.style.display = 'block';
+        
+        uploadBtn.innerHTML = '<i class="fas fa-lock"></i> Encrypt & Upload';
+        uploadBtn.disabled = false;
+      }
+    });
+
+  </script>
+</body>
+</html>
